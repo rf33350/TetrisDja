@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Tetris - L'Expérience Visuelle</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+
+        :root {
+            --bg-color: #050510;
+            --grid-color: rgba(255, 255, 255, 0.05);
+            --neon-blue: #00f3ff;
+            --neon-pink: #bc13fe;
+            --neon-green: #0aff0a;
+            --glass-bg: rgba(255, 255, 255, 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+            touch-action: none; /* Empêche le zoom/scroll sur mobile */
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 50% 50%, #1a1a2e 0%, #000 100%);
+            color: #fff;
+            font-family: 'Orbitron', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Conteneur principal */
+        .game-container {
+            position: relative;
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 15px;
+            box-shadow: 0 0 50px rgba(0, 243, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        /* Le Canvas du jeu */
+        canvas#tetris {
+            background-color: rgba(0, 0, 0, 0.8);
+            border: 2px solid var(--grid-color);
+            box-shadow: 0 0 20px var(--neon-blue);
+            border-radius: 4px;
+            display: block;
+        }
+
+        /* Panneau latéral (Stats) */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 120px;
+        }
+
+        .stat-box {
+            background: var(--glass-bg);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            border-left: 3px solid var(--neon-pink);
+            box-shadow: 0 0 10px rgba(188, 19, 254, 0.2);
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            color: #aaa;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-shadow: 0 0 10px var(--neon-blue);
+        }
+
+        /* Overlay (Game Over / Start) */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            border-radius: 15px;
+            transition: opacity 0.3s;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin: 0 0 20px 0;
+            background: linear-gradient(to right, var(--neon-blue), var(--neon-pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(188, 19, 254, 0.5);
+            text-align: center;
+        }
+
+        button.btn-neon {
+            background: transparent;
+            color: var(--neon-blue);
+            border: 2px solid var(--neon-blue);
+            padding: 12px 30px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 10px var(--neon-blue);
+            border-radius: 5px;
+        }
+
+        button.btn-neon:hover {
+            background: var(--neon-blue);
+            color: #000;
+            box-shadow: 0 0 30px var(--neon-blue);
+            transform: scale(1.05);
+        }
+
+        /* Contrôles Mobiles */
+        .controls-mobile {
+            display: none; /* Caché sur desktop */
+            margin-top: 20px;
+            width: 100%;
+            max-width: 400px;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .ctrl-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+        }
+        
+        .ctrl-btn:active {
+            background: rgba(0, 243, 255, 0.3);
+            box-shadow: 0 0 15px var(--neon-blue);
+        }
+
+        .ctrl-btn.big {
+            grid-column: span 3;
+            background: rgba(188, 19, 254, 0.2);
+            border-color: var(--neon-pink);
+        }
+
+        /* Instructions */
+        .instructions {
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: #777;
+            text-align: center;
+            line-height: 1.5;
+        }
+
+        .key {
+            display: inline-block;
+            background: #333;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #eee;
+            font-size: 0.7rem;
+            margin: 0 2px;
+        }
+
+        /* Media Queries */
+        @media (max-width: 600px) {
+            .game-container {
+                flex-direction: column;
+                padding: 10px;
+                width: 100%;
+                max-width: 350px;
+            }
+            
+            .sidebar {
+                flex-direction: row;
+                justify-content: space-between;
+                min-width: auto;
+            }
+            
+            .stat-box {
+                padding: 5px 10px;
+                flex: 1;
+                margin: 0 5px;
+            }
+            
+            .stat-value {
+                font-size: 1.2rem;
+            }
+
+            canvas#tetris {
+                /* Réduire légèrement la taille du canvas sur mobile via CSS si besoin */
+                max-height: 55vh;
+                width: auto;
+            }
+
+            .controls-mobile {
+                display: grid;
+            }
+            
+            .instructions {
+                display: none; /* Cacher les instructions clavier sur mobile */
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <!-- Canvas Principal -->
+        <canvas id="tetris" width="240" height="400"></canvas>
+
+        <!-- Interface Latérale -->
+        <aside class="sidebar">
+            <div class="stat-box">
+                <div class="stat-label">Score</div>
+                <div class="stat-value" id="score">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Lignes</div>
+                <div class="stat-value" id="lines">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Niveau</div>
+                <div class="stat-value" id="level">1</div>
+            </div>
+        </aside>
+
+        <!-- Overlay de Menu -->
+        <div id="overlay" class="overlay">
+            <h1 id="overlay-title">NEON TETRIS</h1>
+            <p id="final-score" style="display:none; color: #ccc; margin-bottom: 20px;">Score Final: 0</p>
+            <button id="btn-start" class="btn-neon">JOUER</button>
+        </div>
+    </div>
+
+    <!-- Contrôles Tactiles (Visible sur mobile) -->
+    <div class="controls-mobile">
+        <div class="ctrl-btn" id="btn-left">←</div>
+        <div class="ctrl-btn" id="btn-rotate">↻</div>
+        <div class="ctrl-btn" id="btn-right">→</div>
+        <div class="ctrl-btn big" id="btn-down">↓ Descendre</div>
+        <div class="ctrl-btn big" id="btn-drop" style="margin-top:10px; border-color:var(--neon-blue);">DROP CHUTE</div>
+    </div>
+
+    <div class="instructions">
+        <p><span class="key">←</span> <span class="key">→</span> Déplacer &nbsp;|&nbsp; <span class="key">↑</span> Pivoter</p>
+        <p><span class="key">↓</span> Descente douce &nbsp;|&nbsp; <span class="key">Espace</span> Chute instantanée</p>
+    </div>
+
+<script>
+/**
+ * Logique du Jeu Tetris avec effets visuels
+ */
+
+const canvas = document.getElementById('tetris');
+const context = canvas.getContext('2d');
+const scoreElement = document.getElementById('score');
+const linesElement = document.getElementById('lines');
+const levelElement = document.getElementById('level');
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlay-title');
+const finalScoreDisplay = document.getElementById('final-score');
+const startBtn = document.getElementById('btn-start');
+
+// Mise à l'échelle du canvas pour un rendu net
+context.scale(20, 20);
+
+// --- Définition des Couleurs Néon ---
+const COLORS = [
+    null,
+    '#FF0D72', // T - Magenta
+    '#0DC2FF', // I - Cyan
+    '#0DFF72', // S - Vert
+    '#F538FF', // Z - Violet (Custom)
+    '#FF8E0D', // L - Orange
+    '#FFE138', // O - Jaune
+    '#3877FF', // J - Bleu
+];
+
+// --- Définition des Pièces (Tetrominoes) ---
+const PIECES = 'ILJOTSZ';
+const SHAPES = {
+    'T': [
+        [0, 1, 0],
+        [1, 1, 1],
+        [0, 0, 0],
+    ],
+    'O': [
+        [2, 2],
+        [2, 2],
+    ],
+    'L': [
+        [0, 3, 0],
+        [0, 3, 0],
+        [0, 3, 3],
+    ],
+    'J': [
+        [0, 4, 0],
+        [0, 4, 0],
+        [4, 4, 0],
+    ],
+    'I': [
+        [0, 5, 0, 0],
+        [0, 5, 0, 0],
+        [0, 5, 0, 0],
+        [0, 5, 0, 0],
+    ],
+    'S': [
+        [0, 6, 6],
+        [6, 6, 0],
+        [0, 0, 0],
+    ],
+    'Z': [
+        [7, 7, 0],
+        [0, 7, 7],
+        [0, 0, 0],
+    ],
+};
+
+// --- État du Jeu ---
+const arena = createMatrix(12, 20);
+let dropCounter = 0;
+let dropInterval = 1000;
+let lastTime = 0;
+
+const player = {
+    pos: {x: 0, y: 0},
+    matrix: null,
+    score: 0,
+    lines: 0,
+    level: 1,
+};
+
+let isGameOver = false;
+let isPaused = false;
+let particles = []; // Tableau pour stocker les effets de particules
+
+// --- Système de Particules (Pour l'effet Waouh) ---
+class Particle {
+    constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.color = color;
+        // Vélocité aléatoire
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 0.5 + 0.2;
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+        this.alpha = 1; // Opacité
+        this.decay = Math.random() * 0.03 + 0.01; // Vitesse de disparition
+    }
+
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.alpha -= this.decay;
+    }
+
+    draw(ctx) {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.color;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = this.color;
+        ctx.fillRect(this.x, this.y, 0.5, 0.5); // Taille particule
+        ctx.restore();
+    }
+}
+
+function createParticles(yRow, color) {
+    // Créer une explosion de particules sur toute la ligne
+    for (let i = 0; i < 30; i++) {
+        const x = Math.random() * 12; // Largeur de l'arène
+        // Position Y légèrement aléatoire autour de la ligne
+        const y = yRow + Math.random(); 
+        particles.push(new Particle(x, y, color));
+    }
+}
+
+// --- Fonctions Principales ---
+
+function createMatrix(w, h) {
+    const matrix = [];
+    while (h--) {
+        matrix.push(new Array(w).fill(0));
+    }
+    return matrix;
+}
+
+function createPiece(type) {
+    return SHAPES[type];
+}
+
+function draw() {
+    // Effacer le canvas avec un léger effet de traînée (optionnel, ici clean clear)
+    context.fillStyle = '#000'; 
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    drawMatrix(arena, {x: 0, y: 0});
+    
+    // Dessiner le "Ghost Piece" (Où la pièce va tomber)
+    if (!isGameOver) {
+        drawGhost();
+    }
+    
+    drawMatrix(player.matrix, player.pos);
+
+    // Dessiner les particules
+    particles.forEach((p, index) => {
+        if (p.alpha <= 0) {
+            particles.splice(index, 1);
+        } else {
+            p.update();
+            p.draw(context);
+        }
+    });
+}
+
+function drawGhost() {
+    const ghostPos = { ...player.pos };
+    while (!collide(arena, { pos: ghostPos, matrix: player.matrix })) {
+        ghostPos.y++;
+    }
+    ghostPos.y--; // Remonter d'un cran (car collision)
+
+    // Dessiner en filigrane
+    context.globalAlpha = 0.2;
+    drawMatrix(player.matrix, ghostPos);
+    context.globalAlpha = 1;
+}
+
+function drawMatrix(matrix, offset) {
+    matrix.forEach((row, y) => {
+        row.forEach((value, x) => {
+            if (value !== 0) {
+                const color = COLORS[value];
+                
+                // Effet de Glow (Néon)
+                context.shadowBlur = 15;
+                context.shadowColor = color;
+                
+                context.fillStyle = color;
+                context.fillRect(x + offset.x, y + offset.y, 1, 1);
+
+                // Effet de brillance interne (faire semblant d'être 3D/Gem)
+                context.shadowBlur = 0; // Reset pour le détail
+                context.lineWidth = 0.05;
+                context.strokeStyle = 'rgba(255,255,255,0.5)';
+                context.strokeRect(x + offset.x, y + offset.y, 1, 1);
+                
+                // Petit carré central pour le style "brique"
+                context.fillStyle = 'rgba(255,255,255,0.2)';
+                context.fillRect(x + offset.x + 0.2, y + offset.y + 0.2, 0.6, 0.6);
+            }
+        });
+    });
+    // Reset shadow
+    context.shadowBlur = 0;
+}
+
+function merge(arena, player) {
+    player.matrix.forEach((row, y) => {
+        row.forEach((value, x) => {
+            if (value !== 0) {
+                arena[y + player.pos.y][x + player.pos.x] = value;
+            }
+        });
+    });
+}
+
+function rotate(matrix, dir) {
+    for (let y = 0; y < matrix.length; ++y) {
+        for (let x = 0; x < y; ++x) {
+            [matrix[x][y], matrix[y][x]] = [matrix[y][x], matrix[x][y]];
+        }
+    }
+    if (dir > 0) {
+        matrix.forEach(row => row.reverse());
+    } else {
+        matrix.reverse();
+    }
+}
+
+function playerDrop() {
+    player.pos.y++;
+    if (collide(arena, player)) {
+        player.pos.y--;
+        merge(arena, player);
+        playerReset();
+        arenaSweep();
+        updateScore();
+    }
+    dropCounter = 0;
+}
+
+function playerMove(dir) {
+    player.pos.x += dir;
+    if (collide(arena, player)) {
+        player.pos.x -= dir;
+    }
+}
+
+function playerReset() {
+    const pieces = PIECES;
+    const type = pieces[pieces.length * Math.random() | 0];
+    player.matrix = createPiece(type);
+    player.pos.y = 0;
+    player.pos.x = (arena[0].length / 2 | 0) - (player.matrix[0].length / 2 | 0);
+
+    if (collide(arena, player)) {
+        gameOver();
+    }
+}
+
+function playerRotate(dir) {
+    const pos = player.pos.x;
+    let offset = 1;
+    rotate(player.matrix, dir);
+    while (collide(arena, player)) {
+        player.pos.x += offset;
+        offset = -(offset + (offset > 0 ? 1 : -1));
+        if (offset > player.matrix[0].length) {
+            rotate(player.matrix, -dir);
+            player.pos.x = pos;
+            return;
+        }
+    }
+}
+
+function playerHardDrop() {
+    while (!collide(arena, player)) {
+        player.pos.y++;
+    }
+    player.pos.y--; // Revenir en haut de la collision
+    merge(arena, player);
+    playerReset();
+    arenaSweep();
+    updateScore();
+    dropCounter = 0;
+    
+    // Effet secousse légère
+    canvas.style.transform = `translate(${Math.random()*4-2}px, ${Math.random()*4-2}px)`;
+    setTimeout(() => canvas.style.transform = 'none', 50);
+}
+
+function collide(arena, player) {
+    const [m, o] = [player.matrix, player.pos];
+    for (let y = 0; y < m.length; ++y) {
+        for (let x = 0; x < m[y].length; ++x) {
+            if (m[y][x] !== 0 &&
+               (arena[y + o.y] && arena[y + o.y][x + o.x]) !== 0) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+function arenaSweep() {
+    let rowCount = 0;
+    outer: for (let y = arena.length - 1; y > 0; --y) {
+        for (let x = 0; x < arena[y].length; ++x) {
+            if (arena[y][x] === 0) {
+                continue outer;
+            }
+        }
+
+        const row = arena.splice(y, 1)[0].fill(0);
+        arena.unshift(row);
+        ++y;
+        rowCount++;
+        
+        // Effet particule sur la ligne clear (couleur dominante)
+        createParticles(y, '#fff'); 
+    }
+    
+    if (rowCount > 0) {
+        // Calcul classique du score Tetris (Nintendo)
+        // 1 ligne: 40, 2: 100, 3: 300, 4: 1200
+        const lineScores = [0, 40, 100, 300, 1200];
+        player.score += lineScores[rowCount] * player.level;
+        player.lines += rowCount;
+        
+        // Monter de niveau tous les 10 lignes
+        player.level = Math.floor(player.lines / 10) + 1;
+        // Augmenter la vitesse
+        dropInterval = Math.max(100, 1000 - (player.level - 1) * 100);
+    }
+}
+
+function updateScore() {
+    scoreElement.innerText = player.score;
+    linesElement.innerText = player.lines;
+    levelElement.innerText = player.level;
+}
+
+function gameOver() {
+    isGameOver = true;
+    overlayTitle.innerText = "PARTIE TERMINÉE";
+    finalScoreDisplay.style.display = 'block';
+    finalScoreDisplay.innerText = `Score Final: ${player.score}`;
+    startBtn.innerText = "REJOUER";
+    overlay.classList.remove('hidden');
+}
+
+function resetGame() {
+    arena.forEach(row => row.fill(0));
+    player.score = 0;
+    player.lines = 0;
+    player.level = 1;
+    dropInterval = 1000;
+    updateScore();
+    playerReset();
+    isGameOver = false;
+    particles = [];
+    overlay.classList.add('hidden');
+    update();
+}
+
+// --- Boucle de Jeu ---
+function update(time = 0) {
+    if (isGameOver) return;
+
+    const deltaTime = time - lastTime;
+    lastTime = time;
+
+    dropCounter += deltaTime;
+    if (dropCounter > dropInterval) {
+        playerDrop();
+    }
+
+    draw();
+    requestAnimationFrame(update);
+}
+
+// --- Gestion des Entrées ---
+
+document.addEventListener('keydown', event => {
+    if (isGameOver) return;
+    
+    if (event.keyCode === 37) { // Left
+        playerMove(-1);
+    } else if (event.keyCode === 39) { // Right
+        playerMove(1);
+    } else if (event.keyCode === 40) { // Down
+        playerDrop();
+    } else if (event.keyCode === 38) { // Up (Rotate)
+        playerRotate(1);
+    } else if (event.keyCode === 32) { // Space (Hard Drop)
+        playerHardDrop();
+    }
+});
+
+// Contrôles Tactiles
+function addTouch(id, action) {
+    const btn = document.getElementById(id);
+    // Supporte clic et touch pour éviter le délai 300ms
+    btn.addEventListener('touchstart', (e) => { e.preventDefault(); action(); });
+    btn.addEventListener('mousedown', (e) => { e.preventDefault(); action(); });
+}
+
+addTouch('btn-left', () => playerMove(-1));
+addTouch('btn-right', () => playerMove(1));
+addTouch('btn-rotate', () => playerRotate(1));
+addTouch('btn-down', () => playerDrop());
+addTouch('btn-drop', () => playerHardDrop());
+
+// Bouton Start
+startBtn.addEventListener('click', () => {
+    resetGame();
+});
+
+</script>
+</body>
+</html>
